@@ -1,0 +1,31 @@
+name: Deploy via FTP
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Alert to Webhook
+        run: |
+          # Construct the message using actual newlines inside the variable
+          MESSAGE="🤖 *GitHub Actions Status Update*
+          
+          📦 *Repository:* ${{ github.repository }}
+          🌿 *Branch:* \`${{ github.ref_name }}\`
+          📢 *Status:* ${{ job.status == 'success' && '✅' || (job.status == 'failure' && '❌' || '⚠️') }} *${{ job.status }}*
+          🔗 [View Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+
+          # Escape newlines and internal quotes safely for the JSON body
+          JSON_PAYLOAD=$(jq -n \
+            --arg cid "${{ secrets.WEBHOOK_BOT_CHAT_ID }}" \
+            --arg msg "$MESSAGE" \
+            '{chat_id: $cid, message: $msg}')
+
+          curl -X POST "https://bot.xxxxxxxx.com/webhook.php" \
+            -H "Content-Type: application/json" \
+            -H "X-Telegram-Bot-Api-Secret-Token: ${{ secrets.WEBHOOK_BOT_UUID }}" \
+            -d "$JSON_PAYLOAD"
